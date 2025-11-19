@@ -9,7 +9,7 @@ const gameWaits = JSON.parse(localStorage.getItem("gameWaits")) || {};
 
 
 function initWebsocket(name) {
-    ws = new WebSocket("ws://xosocket.ivybek.com/ws");
+    ws = new WebSocket("wss://xosocket.ivybek.com/ws");
 
     const userList = document.getElementById('user-list');
 
