@@ -6,10 +6,10 @@ const gameXos = JSON.parse(localStorage.getItem("gameXos")) || {};
 const gameMaps = JSON.parse(localStorage.getItem("gameMaps")) || {};
 const gameWaits = JSON.parse(localStorage.getItem("gameWaits")) || {};
 
-
+let WS;
 
 function initWebsocket(name) {
-    ws = new WebSocket("wss://xosocket.ivybek.com/ws");
+    let ws = new WebSocket("wss://xosocket.ivybek.com/ws");
 
     const userList = document.getElementById('user-list');
 
@@ -19,7 +19,7 @@ function initWebsocket(name) {
         ws.send(`register:${name}`);
     }
 
-    ws.onclose = function() { ws = null; }
+    ws.onclose = function() { }
 
     ws.onmessage = function(evt) {
         console.log("EVT DATA: ", evt.data.trim())
@@ -33,7 +33,9 @@ function initWebsocket(name) {
 
             if (exists) return;
 
-            const userCard = `<button class="user" data-id="${user.id}">${user.name}</button>`;
+            const userCard = `<button class="user" data-id="${user.id}">${user.name}
+                                <span class="new-game" data-id="${user.id}"></span></button>`;
+
             userList.innerHTML += userCard;
 
             updateOncliks(ws);
@@ -42,8 +44,8 @@ function initWebsocket(name) {
             let gameId = evtData.toUserId;
 
             if (evtData.fromUserId != ID) {
-                const userCard = document.querySelector(`.user[data-id="${evtData.fromUserId}"]`);
-                userCard.classList.add("new-game");
+                const userCard = document.querySelector(`.new-game[data-id="${evtData.fromUserId}"]`);
+                userCard.classList.add("active");
                 gameId = evtData.fromUserId;
             }
 
@@ -69,7 +71,8 @@ function initWebsocket(name) {
 
                 if (exists != null) continue;
 
-                const userCard = `<button class="user" data-id="${user.id}">${user.name}</button>`;
+                const userCard = `<button class="user" data-id="${user.id}">${user.name}
+                                        <span class="new-game" data-id="${user.id}"></span></button>`;
                 userList.innerHTML += userCard;
 
                 updateOncliks(ws);
@@ -121,6 +124,8 @@ function initWebsocket(name) {
 
             const gameScreen = document.getElementById("gameScreen");
             gameScreen.style.display = "none";
+        } else if (evtData.messageType == 5) {
+            document.querySelector(`.user[data-id="${evtData.userId}"]`).remove();
         }
     }
 
@@ -130,18 +135,28 @@ function initWebsocket(name) {
     return ws;
 };
 
-window.addEventListener("load", function() {
-    const name = localStorage.getItem("name") || prompt("enter name: ");
+const getName = () => {
+    const name = localStorage.getItem("name") || prompt("enter name (max 15 symbols): ");
 
-    var ws = initWebsocket(name);
+    if (name.length >= 15) return getName();
+
+    return name;
+}
+
+window.addEventListener("load", function() {
+    const name = getName();
+
+    if (name.length >= 15) name = prompt("enter name (max 15 symbols): ")
+
+    WS = initWebsocket(name);
 
     let boxes = document.querySelectorAll(".box");
 
     boxes.forEach((box) => {
         box.onclick = () => {
-            if (!ws || gameWaits[currentGameId]) return false;
+            if (!WS || gameWaits[currentGameId]) return false;
 
-            ws.send(JSON.stringify({
+            WS.send(JSON.stringify({
                 "messageType": 2,
                 "fromUserId": ID,
                 "toUserId": Number.parseInt(currentGameId),
@@ -160,14 +175,12 @@ window.addEventListener("load", function() {
                 xo: gameXos[currentGameId]["me"]
             });
 
-
             localStorage.setItem("gameWaits", JSON.stringify(gameWaits));
             localStorage.setItem("gameMaps", JSON.stringify(gameMaps));
         }
     });
 
 });
-
 
 const updateOncliks = (ws) => {
     let users = this.document.querySelectorAll(".user");
@@ -176,7 +189,11 @@ const updateOncliks = (ws) => {
         user.onclick = () => {
             currentGameId = user.dataset.id;
 
-            user.classList.remove("new-game");
+            let newGame = document.querySelector(`.new-game[data-id="${currentGameId}"]`)
+
+            if (newGame) {
+                newGame.classList.remove("active")
+            }
 
             if (currentGameId in gameXos) {
                 showGameMap(currentGameId);
